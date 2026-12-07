@@ -30,14 +30,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      # Android SDK уже установлен на образе ubuntu-latest (ANDROID_HOME),
+      # недостающие платформы Gradle скачает сам. Отдельный sdkmanager не нужен.
       - name: Generate Gradle wrapper jar if missing
         working-directory: GraphCanvas-android
         run: |
