@@ -1,0 +1,59 @@
+name: Build APK
+
+# Кладём в репозиторий .github/workflows/build.yml и рядом с ним в корень
+# репозитория — архив GraphCanvas-android.zip (его создаёт архиватор из папки проекта).
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          if [ ! -f GraphCanvas-android.zip ]; then
+            echo "Не найден GraphCanvas-android.zip в корне репозитория"
+            exit 1
+          fi
+          rm -rf GraphCanvas-android
+          unzip -q GraphCanvas-android.zip
+          test -f GraphCanvas-android/gradlew
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate Gradle wrapper jar if missing
+        working-directory: GraphCanvas-android
+        run: |
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            gradle wrapper --gradle-version 8.9 --no-daemon
+          fi
+
+      - name: Build debug APK (armeabi-v7a only)
+        working-directory: GraphCanvas-android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GraphCanvas-32bit-debug
+          path: GraphCanvas-android/app/build/outputs/apk/debug/app-debug.apk
+          
