@@ -1,7 +1,6 @@
 name: Build APK
 
-# Кладём в репозиторий .github/workflows/build.yml и рядом с ним в корень
-# репозитория — архив GraphCanvas-android.zip (его создаёт архиватор из папки проекта).
+# Кладём в .github/workflows/build.yml. Рядом, в корень репозитория, — архив GraphCanvas-android.zip.
 
 on:
   push:
@@ -30,27 +29,42 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Android SDK уже стоит на образе ubuntu-latest (ANDROID_HOME),
+      # недостающие платформы Gradle скачает сам.
+
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      # Android SDK уже установлен на образе ubuntu-latest (ANDROID_HOME),
-      # недостающие платформы Gradle скачает сам. Отдельный sdkmanager не нужен.
       - name: Generate Gradle wrapper jar if missing
         working-directory: GraphCanvas-android
         run: |
+          set -o pipefail
           if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            gradle wrapper --gradle-version 8.9 --no-daemon
+            gradle wrapper --gradle-version 8.9 --no-daemon --stacktrace 2>&1 | tee wrapper.log
           fi
 
       - name: Build debug APK (armeabi-v7a only)
         working-directory: GraphCanvas-android
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace --info 2>&1 | tee build.log
+
+      # Лог сохраняется даже при ошибке, чтобы его можно было скачать из артефактов
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            GraphCanvas-android/build.log
+            GraphCanvas-android/wrapper.log
+          if-no-files-found: ignore
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: GraphCanvas-32bit-debug
